@@ -18,6 +18,10 @@ export function Overlay() {
 
   const { hero, contact, education, experiences, skillCategories, featuredProjects } = data;
 
+  // Accepts "linkedin.com/in/..." as well as a full link; empty hides the button.
+  const linkedin = contact.linkedinUrl?.trim();
+  const linkedinHref = linkedin && (/^https?:\/\//i.test(linkedin) ? linkedin : `https://${linkedin}`);
+
   return (
     <div className="w-full">
       {/* Page 1: Hero */}
@@ -279,7 +283,7 @@ export function Overlay() {
             </p>
           </motion.div>
           
-          <div className="flex flex-col sm:flex-row gap-6 mt-6">
+          <div className="flex flex-col sm:flex-row flex-wrap justify-center gap-6 mt-6">
             <motion.a 
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -304,6 +308,23 @@ export function Overlay() {
               </svg>
               Download Resume
             </motion.a>
+            {linkedinHref && (
+              <motion.a 
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: false }}
+                transition={{ duration: 1, delay: 0.6 }}
+                href={linkedinHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-3 px-12 py-4 border border-gray-600 hover:border-white hover:bg-white hover:text-black transition-all duration-500 tracking-widest text-sm uppercase"
+              >
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 110-4.12 2.06 2.06 0 010 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z" />
+                </svg>
+                LinkedIn
+              </motion.a>
+            )}
           </div>
         </div>
       </section>

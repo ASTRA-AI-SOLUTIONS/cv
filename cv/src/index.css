@@ -1,1 +1,31 @@
 @import "tailwindcss";
+
+:root {
+  --page-bg: #020203;
+}
+
+/* Light theme: scoped to the resume page (App sets data-theme on its root).
+   Remaps the Tailwind colours the page uses, so no class names change. */
+[data-theme='light'] {
+  --page-bg: #f3f5f9;
+
+  --color-white: #000;
+  --color-black: #fff;
+
+  --color-gray-100: #111827;
+  --color-gray-200: #1f2937;
+  --color-gray-300: #374151;
+  --color-gray-400: #4b5563;
+  --color-gray-500: #6b7280;
+  --color-gray-600: #9ca3af;
+  --color-gray-700: #9ca3af;
+  --color-gray-800: #d1d5db;
+
+  --color-blue-300: #1d4ed8;
+  --color-blue-400: #2563eb;
+  --color-purple-300: #7e22ce;
+  --color-purple-400: #9333ea;
+  --color-green-300: #15803d;
+  --color-cyan-300: #0e7490;
+  --color-cyan-400: #0891b2;
+}

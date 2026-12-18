@@ -355,6 +355,10 @@ export default function Admin() {
               <label className="text-xs text-gray-500 uppercase tracking-widest block mb-1">Resume Download URL</label>
               <input className="w-full bg-black/50 border border-white/10 rounded p-3 text-white outline-none focus:border-blue-500/50 transition-colors" value={data.contact.resumeUrl} onChange={e => setData({...data, contact: {...data.contact, resumeUrl: e.target.value}})} />
             </div>
+            <div className="md:col-span-2">
+              <label className="text-xs text-gray-500 uppercase tracking-widest block mb-1">LinkedIn Profile URL (leave empty to hide the button)</label>
+              <input type="url" placeholder="https://www.linkedin.com/in/your-profile" className="w-full bg-black/50 border border-white/10 rounded p-3 text-white outline-none focus:border-blue-500/50 transition-colors" value={data.contact.linkedinUrl || ''} onChange={e => setData({...data, contact: {...data.contact, linkedinUrl: e.target.value}})} />
+            </div>
           </div>
         </section>
 

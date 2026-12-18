@@ -4,9 +4,10 @@ import * as THREE from 'three';
 
 interface StormProps {
   scrollProgress: React.MutableRefObject<number>;
+  light?: boolean;
 }
 
-export function Storm({ scrollProgress }: StormProps) {
+export function Storm({ scrollProgress, light = false }: StormProps) {
   const count = 30000; // Reduced for faster load time and better performance
   
   const [positions, offsets, colors] = useMemo(() => {
@@ -63,6 +64,15 @@ export function Storm({ scrollProgress }: StormProps) {
   const groupRef = useRef<THREE.Group>(null);
   const mouseRef = useRef(new THREE.Vector2());
 
+  // One stable object: the component now re-renders on theme change, and a
+  // fresh uniforms object would detach the values the shader is reading.
+  const uniforms = useMemo(() => ({
+    uTime: { value: 0 },
+    uScrollOffset: { value: 0 },
+    uMouse: { value: new THREE.Vector2() },
+    uLight: { value: 0 }
+  }), []);
+
   useFrame((state) => {
     const { clock, mouse } = state;
     const time = clock.elapsedTime;
@@ -75,6 +85,7 @@ export function Storm({ scrollProgress }: StormProps) {
       materialRef.current.uniforms.uTime.value = time;
       materialRef.current.uniforms.uScrollOffset.value = scrollProgress.current;
       materialRef.current.uniforms.uMouse.value.copy(mouseRef.current);
+      materialRef.current.uniforms.uLight.value = light ? 1 : 0;
     }
     
     if (groupRef.current) {
@@ -102,12 +113,9 @@ export function Storm({ scrollProgress }: StormProps) {
           ref={materialRef}
           transparent
           depthWrite={false}
-          blending={THREE.AdditiveBlending}
-          uniforms={{
-            uTime: { value: 0 },
-            uScrollOffset: { value: 0 },
-            uMouse: { value: new THREE.Vector2() }
-          }}
+          // Additive glow vanishes on a light background, so light mode paints normally
+          blending={light ? THREE.NormalBlending : THREE.AdditiveBlending}
+          uniforms={uniforms}
           vertexShader={`
             uniform float uTime;
             uniform float uScrollOffset;
@@ -252,6 +260,7 @@ export function Storm({ scrollProgress }: StormProps) {
             }
           `}
           fragmentShader={`
+            uniform float uLight;
             varying vec3 vColor;
             varying float vAlpha;
             
@@ -268,7 +277,11 @@ export function Storm({ scrollProgress }: StormProps) {
               // Add a bright, hot white core to the center of each particle
               vec3 core = vec3(1.0) * pow(alpha, 3.0) * 0.5;
               
-              gl_FragColor = vec4(vColor * alpha + core, vAlpha * alpha);
+              vec3 glow = vColor * alpha + core;
+              // Light mode: deepen the colours (white sparks included) so they read on a pale page
+              vec3 ink = mix(vColor, vec3(0.10, 0.14, 0.32), 0.4);
+              
+              gl_FragColor = vec4(mix(glow, ink, uLight), vAlpha * alpha * mix(1.0, 0.7, uLight));
             }
           `}
         />
