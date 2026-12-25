@@ -1,7 +1,14 @@
-import { useState, useEffect } from 'react';
-import { fetchResumeData, saveResumeData } from './api';
+import { useState, useEffect, useRef, type ChangeEvent } from 'react';
+import {
+  fetchResumeData,
+  saveResumeData,
+  uploadResumePdf,
+  dataUrlToBlobUrl,
+  estimateDataUrlBytes,
+  formatBytes,
+} from './api';
 import { defaultData } from './data';
-import { LogOut, Save, Plus, Trash2, ArrowUp, ArrowDown, ArrowLeft } from 'lucide-react';
+import { LogOut, Save, Plus, Trash2, ArrowUp, ArrowDown, ArrowLeft, Upload, FileText, ExternalLink, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { auth } from './firebase';
 import { signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged, User } from 'firebase/auth';
@@ -12,6 +19,23 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [saveMessage, setSaveMessage] = useState({ text: '', type: '' });
+  const [uploadingResume, setUploadingResume] = useState(false);
+  const [resumeStatus, setResumeStatus] = useState({ text: '', type: '' });
+  const [resumePreviewUrl, setResumePreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const resumeData = data?.contact.resumeData;
+    if (!resumeData) {
+      setResumePreviewUrl(null);
+      return;
+    }
+    const blobUrl = dataUrlToBlobUrl(resumeData);
+    setResumePreviewUrl(blobUrl);
+    return () => {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [data?.contact.resumeData]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (currentUser) => {
@@ -55,6 +79,70 @@ export default function Admin() {
         setSaveMessage({ text: 'Error saving data (check permissions): ' + err.message, type: 'error' });
       }
       setLoading(false);
+    }
+  };
+
+  const handleResumeFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !data) return;
+
+    setUploadingResume(true);
+    setResumeStatus({ text: '', type: '' });
+    try {
+      const uploaded = await uploadResumePdf(file);
+      const updatedData: typeof defaultData = {
+        ...data,
+        contact: {
+          ...data.contact,
+          resumeData: uploaded.resumeData,
+          resumeFileName: uploaded.resumeFileName,
+          resumeUrl: uploaded.resumeUrl ?? data.contact.resumeUrl,
+        },
+      };
+      setData(updatedData);
+      await saveResumeData(updatedData);
+      setResumeStatus({
+        text: `Updated resume to "${uploaded.resumeFileName}" and saved!`,
+        type: 'success',
+      });
+    } catch (err: any) {
+      setResumeStatus({
+        text: err?.message || 'Failed to upload resume PDF.',
+        type: 'error',
+      });
+    } finally {
+      setUploadingResume(false);
+    }
+  };
+
+  const handleResetUploadedResume = async () => {
+    if (!data) return;
+    setUploadingResume(true);
+    setResumeStatus({ text: '', type: '' });
+    try {
+      const updatedData: typeof defaultData = {
+        ...data,
+        contact: {
+          ...data.contact,
+          resumeData: '',
+          resumeFileName: defaultData.contact.resumeFileName,
+          resumeUrl: data.contact.resumeUrl || defaultData.contact.resumeUrl,
+        },
+      };
+      setData(updatedData);
+      await saveResumeData(updatedData);
+      setResumeStatus({
+        text: 'Cleared uploaded PDF. Using Resume Download URL instead.',
+        type: 'success',
+      });
+    } catch (err: any) {
+      setResumeStatus({
+        text: err?.message || 'Failed to reset resume.',
+        type: 'error',
+      });
+    } finally {
+      setUploadingResume(false);
     }
   };
 
@@ -129,6 +217,91 @@ export default function Admin() {
           </div>
         </div>
         
+        {/* RESUME PDF SECTION */}
+        <section className="mb-12">
+          <h2 className="text-2xl text-blue-300 mb-6 font-light">Resume PDF</h2>
+          <div className="p-6 bg-white/5 border border-white/10 rounded space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="p-2.5 rounded bg-blue-500/15 border border-blue-500/30 text-blue-300 mt-0.5">
+                  <FileText size={20} />
+                </div>
+                <div>
+                  <div className="text-white font-medium">
+                    {data.contact.resumeFileName || 'Ikshit_Joshi_AI_Engineer.pdf'}
+                  </div>
+                  <div className="text-xs text-gray-400 mt-1">
+                    {data.contact.resumeData ? (
+                      <>
+                        Uploaded PDF ({formatBytes(estimateDataUrlBytes(data.contact.resumeData))}) &middot; Active for visitors
+                      </>
+                    ) : (
+                      <>
+                        Served from URL: <span className="font-mono text-gray-300">{data.contact.resumeUrl}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href={resumePreviewUrl || data.contact.resumeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-white/5 border border-white/15 rounded text-sm text-gray-200 hover:bg-white/10 transition-colors"
+                >
+                  <ExternalLink size={15} /> Preview
+                </a>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={handleResumeFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingResume}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-300 border border-blue-500/50 rounded text-sm hover:bg-blue-500/30 disabled:opacity-50 transition-colors cursor-pointer"
+                >
+                  <Upload size={15} /> {uploadingResume ? 'Uploading...' : 'Upload New PDF'}
+                </button>
+
+                {data.contact.resumeData && (
+                  <button
+                    type="button"
+                    disabled={uploadingResume}
+                    onClick={handleResetUploadedResume}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-red-500/15 text-red-300 border border-red-500/30 rounded text-sm hover:bg-red-500/25 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw size={15} /> Use URL Instead
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {resumeStatus.text && (
+              <div className={`text-sm ${resumeStatus.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>
+                {resumeStatus.text}
+              </div>
+            )}
+
+            <div className="pt-4 border-t border-white/10">
+              <label className="text-xs text-gray-500 uppercase tracking-widest block mb-1">
+                Resume Download URL {data.contact.resumeData ? '(fallback — clear uploaded PDF above to use this URL)' : ''}
+              </label>
+              <input
+                className="w-full bg-black/50 border border-white/10 rounded p-3 text-white outline-none focus:border-blue-500/50 transition-colors"
+                value={data.contact.resumeUrl}
+                onChange={e => setData({...data, contact: {...data.contact, resumeUrl: e.target.value}})}
+              />
+            </div>
+          </div>
+        </section>
+
         {/* HERO SECTION */}
         <section className="mb-12">
           <h2 className="text-2xl text-cyan-300 mb-6 font-light">Hero Section</h2>
@@ -350,10 +523,6 @@ export default function Admin() {
             <div>
               <label className="text-xs text-gray-500 uppercase tracking-widest block mb-1">Email</label>
               <input type="email" className="w-full bg-black/50 border border-white/10 rounded p-3 text-white outline-none focus:border-blue-500/50 transition-colors" value={data.contact.email} onChange={e => setData({...data, contact: {...data.contact, email: e.target.value}})} />
-            </div>
-            <div>
-              <label className="text-xs text-gray-500 uppercase tracking-widest block mb-1">Resume Download URL</label>
-              <input className="w-full bg-black/50 border border-white/10 rounded p-3 text-white outline-none focus:border-blue-500/50 transition-colors" value={data.contact.resumeUrl} onChange={e => setData({...data, contact: {...data.contact, resumeUrl: e.target.value}})} />
             </div>
             <div className="md:col-span-2">
               <label className="text-xs text-gray-500 uppercase tracking-widest block mb-1">LinkedIn Profile URL (leave empty to hide the button)</label>

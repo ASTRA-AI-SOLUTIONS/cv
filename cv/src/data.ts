@@ -9,7 +9,9 @@ export const defaultData = {
     location: "Delhi",
     phone: "+91-9760915613",
     email: "ikshitjoshi2@gmail.com",
-    resumeUrl: "/Ikshit_Joshi_Resume.pdf",
+    resumeUrl: "/Ikshit_Joshi_AI_Engineer.pdf",
+    resumeFileName: "Ikshit_Joshi_AI_Engineer.pdf",
+    resumeData: "",
     linkedinUrl: "" // set from the admin page; the LinkedIn button stays hidden while empty
   },
   featuredProjects: [

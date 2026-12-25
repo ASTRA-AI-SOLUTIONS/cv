@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { useState, useEffect } from 'react';
-import { fetchResumeData } from './api';
+import { fetchResumeData, dataUrlToBlobUrl } from './api';
 import { defaultData } from './data';
 import { Link } from 'react-router-dom';
 
@@ -9,10 +9,24 @@ export function Overlay() {
   const [expandedEduIndex, setExpandedEduIndex] = useState<number | null>(null);
   
   const [data, setData] = useState<typeof defaultData | null>(null);
+  const [resumeBlobUrl, setResumeBlobUrl] = useState<string | null>(null);
 
   useEffect(() => {
     fetchResumeData().then(setData);
   }, []);
+
+  useEffect(() => {
+    const resumeData = data?.contact.resumeData;
+    if (!resumeData) {
+      setResumeBlobUrl(null);
+      return;
+    }
+    const blobUrl = dataUrlToBlobUrl(resumeData);
+    setResumeBlobUrl(blobUrl);
+    return () => {
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [data?.contact.resumeData]);
 
   if (!data) return <div className="min-h-screen flex items-center justify-center text-white">Loading...</div>;
 
@@ -299,8 +313,8 @@ export function Overlay() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: false }}
               transition={{ duration: 1, delay: 0.5 }}
-              href={contact.resumeUrl}
-              download
+              href={resumeBlobUrl || contact.resumeUrl}
+              download={contact.resumeFileName || 'Ikshit_Joshi_AI_Engineer.pdf'}
               className="inline-flex items-center justify-center gap-3 px-12 py-4 border border-blue-400/50 bg-blue-400/10 text-blue-300 hover:bg-blue-400 hover:text-black transition-all duration-500 tracking-widest text-sm uppercase"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
